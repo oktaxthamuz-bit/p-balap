@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07090f" />
+  <title>APEX STREET 3D — Mobile Open World Racing</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body class="theme-dark">
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas" aria-label="Apex Street 3D WebGL Canvas"></canvas>
+
+  <!-- Motion Blur / Speed Lines Overlay -->
+  <canvas id="fx-overlay"></canvas>
+
+  <!-- Rain Screen Overlay (Weather: Rain) -->
+  <div id="rain-overlay" class="hidden"></div>
+
+  <!-- Orientation Hint (Gameplay prefers landscape) -->
+  <div id="rotate-hint" class="hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱</div>
+      <div class="rotate-title">Putar HP ke Landscape</div>
+      <div class="rotate-sub">Gameplay dioptimalkan untuk layar horizontal agar kontrol setir &amp; gas lebih nyaman.</div>
+      <button id="btn-dismiss-rotate" class="btn-secondary small">Lanjut Tetap Main</button>
+    </div>
+  </div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="screen active">
+    <div class="loading-brand">
+      <div class="brand-badge">MOBILE AAA WEB RACING</div>
+      <h1 class="brand-title">APEX <span>STREET</span> 3D</h1>
+      <p class="brand-sub">Open World • 7 Custom Supercars • Real-Time PBR</p>
+    </div>
+    <div class="loading-progress-wrap">
+      <div class="loading-bar-bg">
+        <div id="loading-bar" class="loading-bar-fill"></div>
+      </div>
+      <div class="loading-meta">
+        <span id="loading-status">Menginisialisasi WebGL &amp; shader PBR...</span>
+        <span id="loading-pct">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Bar (Shared across menus) -->
+  <header id="menu-topbar" class="hidden">
+    <div class="profile-chip" id="btn-open-profile">
+      <div class="level-badge" id="ui-level">LV 1</div>
+      <div class="profile-info">
+        <div class="driver-name" id="ui-driver-name">Okta Racer</div>
+        <div class="xp-bar-bg"><div id="ui-xp-bar" class="xp-bar-fill"></div></div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="cash-chip"><span class="cash-icon">$</span><span id="ui-cash">150,000</span></div>
+      <button class="icon-btn" id="btn-top-settings" title="Pengaturan">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Main Menu Overlay (3D Garage Showroom visible behind!) -->
+  <section id="screen-main" class="screen hidden">
+    <div class="main-hero">
+      <div class="hero-kicker" id="main-car-tag">KOLEKSI UTAMA • 1/7</div>
+      <h2 class="hero-car-name" id="main-car-name">Revuelto V12</h2>
+      <div class="hero-car-stats">
+        <span><strong id="main-stat-hp">1001</strong> HP</span>
+        <span><strong id="main-stat-top">350</strong> KM/H</span>
+        <span><strong id="main-stat-acc">2.5</strong>s</span>
+      </div>
+    </div>
+
+    <div class="main-nav-dock">
+      <button class="nav-tile primary" data-action="open-world">
+        <span class="tile-icon">🛣️</span>
+        <span class="tile-label">Open World</span>
+      </button>
+      <button class="nav-tile accent-red" data-action="race-menu">
+        <span class="tile-icon">🏁</span>
+        <span class="tile-label">Race</span>
+      </button>
+      <button class="nav-tile" data-action="garage">
+        <span class="tile-icon">🚘</span>
+        <span class="tile-label">Garage</span>
+      </button>
+      <button class="nav-tile" data-action="custom">
+        <span class="tile-icon">🎨</span>
+        <span class="tile-label">Custom</span>
+      </button>
+      <button class="nav-tile" data-action="performance">
+        <span class="tile-icon">⚡</span>
+        <span class="tile-label">Tuning</span>
+      </button>
+      <button class="nav-tile" data-action="settings">
+        <span class="tile-icon">⚙️</span>
+        <span class="tile-label">Settings</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Garage & Customization Panel (Bottom Sheet for Mobile) -->
+  <section id="screen-garage" class="screen bottom-sheet-screen hidden">
+    <div class="sheet-top-actions">
+      <button class="pill-btn" data-action="back-main">← Menu</button>
+      <div class="sheet-title-chip" id="garage-car-label">Revuelto V12</div>
+      <div class="zoom-controls">
+        <button class="mini-icon-btn" id="btn-cam-zoom-in" title="Zoom In">＋</button>
+        <button class="mini-icon-btn" id="btn-cam-zoom-out" title="Zoom Out">－</button>
+        <button class="mini-icon-btn" id="btn-cam-reset" title="Reset Kamera">↺</button>
+      </div>
+    </div>
+
+    <div class="garage-bottom-panel">
+      <div class="panel-tabs" id="garage-tabs">
+        <button class="tab-btn active" data-tab="cars">Mobil (7)</button>
+        <button class="tab-btn" data-tab="body">Body</button>
+        <button class="tab-btn" data-tab="paint">Cat &amp; Livery</button>
+        <button class="tab-btn" data-tab="stance">Velg &amp; Stance</button>
+        <button class="tab-btn" data-tab="engine">Mesin</button>
+        <button class="tab-btn" data-tab="tuning">Tuning</button>
+      </div>
+
+      <div class="panel-content" id="garage-panel-body"></div>
+
+      <div class="panel-footer">
+        <div class="mini-perf-row">
+          <div class="mp-item"><span>HP</span><strong id="gp-hp">1001</strong></div>
+          <div class="mp-item"><span>TORQUE</span><strong id="gp-tq">1062</strong></div>
+          <div class="mp-item"><span>TOP</span><strong id="gp-top">350</strong></div>
+          <div class="mp-item"><span>GRIP</span><strong id="gp-grip">88</strong></div>
+          <div class="mp-item"><span>BERAT</span><strong id="gp-wt">1772</strong></div>
+        </div>
+        <button class="btn-primary drive-now-btn" data-action="open-world">Gas Ke Jalan →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Race Mode Selector Modal -->
+  <section id="screen-race" class="screen modal-screen hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pilih Mode Balap</h3>
+        <button class="close-btn" data-action="back-main">✕</button>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-card" data-mode="freeroam">
+          <div class="mode-icon">🌄</div>
+          <div class="mode-title">Free Roam</div>
+          <div class="mode-desc">Jelajah open world bebas bersama traffic, sikulus siang-malam &amp; cuaca.</div>
+          <div class="mode-reward">Hadiah: Bonus Drift &amp; Speed</div>
+        </button>
+        <button class="mode-card" data-mode="sprint">
+          <div class="mode-icon">🏎️</div>
+          <div class="mode-title">Sprint Race</div>
+          <div class="mode-desc">Balap 1 lawan 3 AI menuju checkpoint akhir secepat mungkin.</div>
+          <div class="mode-reward">Hadiah: $12,000 + 350 XP</div>
+        </button>
+        <button class="mode-card" data-mode="circuit">
+          <div class="mode-icon">🔁</div>
+          <div class="mode-title">Circuit Race (2 Lap)</div>
+          <div class="mode-desc">2 lap penuh di sirkuit pegunungan &amp; jalan raya panjang melawan AI.</div>
+          <div class="mode-reward">Hadiah: $22,000 + 600 XP</div>
+        </button>
+        <button class="mode-card" data-mode="drift">
+          <div class="mode-icon">💨</div>
+          <div class="mode-title">Drift Challenge</div>
+          <div class="mode-desc">Kumpulkan skor drift maksimal dalam 90 detik dengan asap ban &amp; multiplier.</div>
+          <div class="mode-reward">Hadiah: $15,000 + 450 XP</div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings Modal -->
+  <section id="screen-settings" class="screen modal-screen hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pengaturan Mobile &amp; Grafis</h3>
+        <button class="close-btn" data-action="back-prev">✕</button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Kualitas Grafis</div>
+            <div class="s-sub">Optimalkan FPS &amp; bayangan untuk HP Android</div>
+          </div>
+          <div class="seg-group" id="set-graphics">
+            <button data-val="low">Low</button>
+            <button data-val="medium">Med</button>
+            <button data-val="high" class="active">High</button>
+            <button data-val="ultra">Ultra</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Tipe Kontrol Kemudi</div>
+            <div class="s-sub">Pilih setir virtual atau tombol kiri/kanan</div>
+          </div>
+          <div class="seg-group" id="set-control">
+            <button data-val="wheel" class="active">Setir</button>
+            <button data-val="buttons">Tombol</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Sensitivitas Kemudi</div>
+            <div class="s-sub" id="set-sens-val">1.0x</div>
+          </div>
+          <input type="range" id="set-sensitivity" min="0.5" max="1.8" step="0.1" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Waktu (Siang / Malam)</div>
+            <div class="s-sub">Siklus pencahayaan dinamis</div>
+          </div>
+          <div class="seg-group" id="set-time">
+            <button data-val="day" class="active">Siang</button>
+            <button data-val="sunset">Senja</button>
+            <button data-val="night">Malam</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Cuaca</div>
+            <div class="s-sub">Cerah, Hujan deras, atau Kabut gunung</div>
+          </div>
+          <div class="seg-group" id="set-weather">
+            <button data-val="clear" class="active">Cerah</button>
+            <button data-val="rain">Hujan</button>
+            <button data-val="fog">Berkabut</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Suara Mesin &amp; SFX</div>
+            <div class="s-sub">Audio Web Synthesizer</div>
+          </div>
+          <button class="toggle-btn active" id="set-audio">ON</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="s-label">Import Model 3D Kustom (.GLB / .GLTF)</div>
+            <div class="s-sub">Muat file GLB mobil milikmu langsung di garasi</div>
+          </div>
+          <label class="btn-secondary small upload-label">
+            Pilih File
+            <input type="file" id="glb-upload-input" accept=".glb,.gltf" hidden />
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Profile Modal -->
+  <section id="screen-profile" class="screen modal-screen hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Profil Pembalap</h3>
+        <button class="close-btn" data-action="back-prev">✕</button>
+      </div>
+      <div class="profile-grid">
+        <div class="prof-stat"><span>Nama</span><strong id="prof-name">Okta Racer</strong></div>
+        <div class="prof-stat"><span>Level</span><strong id="prof-level">1</strong></div>
+        <div class="prof-stat"><span>Saldo</span><strong id="prof-cash">$150,000</strong></div>
+        <div class="prof-stat"><span>Total Balap</span><strong id="prof-races">0</strong></div>
+        <div class="prof-stat"><span>Skor Drift Terbaik</span><strong id="prof-best-drift">0</strong></div>
+        <div class="prof-stat"><span>Top Speed Tercatat</span><strong id="prof-best-speed">0 KM/H</strong></div>
+      </div>
+      <div class="prof-name-edit">
+        <input type="text" id="input-driver-name" maxlength="18" placeholder="Ubah nama pembalap..." />
+        <button class="btn-primary small" id="btn-save-name">Simpan</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gameplay HUD (Landscape Mobile First) -->
+  <section id="screen-hud" class="screen hud-screen hidden">
+    <!-- Top HUD -->
+    <div class="hud-top">
+      <div class="hud-left-cluster">
+        <canvas id="minimap-canvas" width="96" height="96"></canvas>
+        <div class="hud-mode-badge">
+          <div id="hud-mode-name">FREE ROAM</div>
+          <div id="hud-race-info">CP 0/0 • POS 1/4</div>
+          <div id="hud-timer">00:00</div>
+        </div>
+      </div>
+
+      <div class="hud-center-banner">
+        <div id="drift-popup" class="hidden">
+          <span class="drift-label">DRIFT</span>
+          <strong id="drift-score-live">0</strong>
+          <span class="drift-mult" id="drift-mult">x1</span>
+        </div>
+        <div id="countdown-text" class="hidden">3</div>
+      </div>
+
+      <div class="hud-right-cluster">
+        <div class="fps-chip" id="hud-fps">60 FPS</div>
+        <button class="hud-icon-btn" id="btn-hud-cam" title="Ganti Kamera">📷</button>
+        <button class="hud-icon-btn" id="btn-hud-time" title="Siang/Malam">☀️</button>
+        <button class="hud-icon-btn" id="btn-hud-weather" title="Cuaca">🌦️</button>
+        <button class="hud-icon-btn" id="btn-hud-pause" title="Pause">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Bottom Controls & Speedometer -->
+    <div class="hud-bottom">
+      <!-- Steering Area (Left) -->
+      <div class="steer-zone" id="steer-wheel-wrap">
+        <div class="virtual-wheel" id="virtual-wheel">
+          <div class="wheel-rim"></div>
+          <div class="wheel-spoke spoke-l"></div>
+          <div class="wheel-spoke spoke-r"></div>
+          <div class="wheel-spoke spoke-b"></div>
+          <div class="wheel-hub">APEX</div>
+        </div>
+      </div>
+      <div class="steer-zone buttons-mode hidden" id="steer-buttons-wrap">
+        <button class="ctrl-btn steer-btn" id="btn-left">◀</button>
+        <button class="ctrl-btn steer-btn" id="btn-right">▶</button>
+      </div>
+
+      <!-- Center Speedo -->
+      <div class="speedo-cluster">
+        <div class="rpm-bar-bg"><div id="hud-rpm-bar" class="rpm-bar-fill"></div></div>
+        <div class="speedo-main">
+          <span id="hud-speed">0</span>
+          <div class="speedo-meta">
+            <span class="unit">KM/H</span>
+            <span class="gear-pill" id="hud-gear">N</span>
+          </div>
+        </div>
+        <div class="nos-bar-bg"><div id="hud-nos-bar" class="nos-bar-fill"></div></div>
+      </div>
+
+      <!-- Pedals & Actions (Right) -->
+      <div class="pedal-zone">
+        <div class="aux-pedals">
+          <button class="ctrl-btn nos-btn" id="btn-nos">NOS</button>
+          <button class="ctrl-btn hb-btn" id="btn-hb">HB</button>
+          <button class="ctrl-btn rev-btn" id="btn-rev">R</button>
+        </div>
+        <div class="main-pedals">
+          <button class="ctrl-btn brake-btn" id="btn-brake">REM</button>
+          <button class="ctrl-btn gas-btn" id="btn-gas">GAS</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause / Finish Modal -->
+  <section id="screen-pause" class="screen modal-screen hidden">
+    <div class="modal-card compact">
+      <div class="modal-head">
+        <h3 id="pause-title">Jeda Balapan</h3>
+      </div>
+      <div id="pause-stats" class="pause-stats hidden"></div>
+      <div class="pause-actions">
+        <button class="btn-primary" id="btn-resume">Lanjutkan</button>
+        <button class="btn-secondary" id="btn-restart-race">Ulangi</button>
+        <button class="btn-secondary" id="btn-to-garage">Kembali ke Garasi</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Modular JS -->
+  <script src="js/config.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/cars.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
